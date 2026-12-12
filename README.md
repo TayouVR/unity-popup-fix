@@ -1,5 +1,9 @@
 # unity-popup-fix
 
+> [!NOTE]
+> This fix is discovered and created by an LLM (Kimi K3). It has been reviewed and tested by a human.
+> If something about it breaks in the future I may revisit the RE work that went into this and try to improve it by hand.
+
 Fix for Unity 6000.0.67f1 popup/temporary windows (shader/material dropdowns,
 context menus, tooltips) being **miscategorized** by the window manager under X11
 (via XWayland), which makes them misbehave. For example, they can get decorated as
