@@ -1,8 +1,9 @@
 # unity-popup-fix
 
 Fix for Unity 6000.0.67f1 popup/temporary windows (shader/material dropdowns,
-context menus, tooltips) being decorated as if they were normal windows / dialogs
-under KWin on X11 (via XWayland).
+context menus, tooltips) being **miscategorized** by the window manager under X11
+(via XWayland), which makes them misbehave — e.g. getting decorated as normal
+windows, or being tiled/mispositioned by tiling compositors.
 
 ## Root cause
 
@@ -12,10 +13,30 @@ only afterwards tags them with `_NET_WM_WINDOW_TYPE_POPUP_MENU`.
 
 Because the window is *managed* and *transient*, KWin's managed-window type lookup
 (which deliberately excludes `PopupMenu`) reads the type as `Unknown` and coerces it
-to `Dialog` (confirmed live: KWin `queryWindowInfo` reports `type: 5` = Dialog,
-`decorationPolicy: 2` = Server). KWin therefore draws a title bar on it. A genuine
-X11 popup menu is an **override-redirect** window, which KWin tracks as an
-*unmanaged* `PopupMenu` and never decorates.
+to `Dialog` / `Normal` (confirmed live: KWin `queryWindowInfo` reports `type: 5` =
+Dialog for a shader dropdown). A genuine X11 popup menu is an **override-redirect**
+window, which KWin would instead track as an *unmanaged* `PopupMenu`.
+
+### Why the miscategorization hurts
+
+The wrong type isn't just cosmetic — it changes how the compositor treats the
+window, and the visible symptom depends on your setup:
+
+- **With a window rule that targets normal windows**, the popup is caught by it.
+  For example, a rule like "always draw a title bar on normal windows" (used to give
+  CSD apps a server-side title bar) will also slap a title bar onto Unity's
+  dropdowns, because they look like normal windows to the rule engine.
+- **On tiling compositors (sway and friends)** a managed/transient popup may be
+  treated as a new tile: the compositor tries to fit the "window" into the layout
+  and moves/resizes it instead of leaving it floating in place — so a dropdown can
+  end up tiled somewhere it doesn't belong.
+- Even by default (no custom rules), the popup is a *managed* window rather than a
+  proper override-redirect menu, so it participates in focus/stacking behavior that
+  menus shouldn't.
+
+By making the popups true override-redirect menus, KWin/compositors recognize them
+as `PopupMenu` and handle them the way menus are supposed to be handled: floating,
+undecorated, and excluded from window rules aimed at normal windows.
 
 Separately, SDL sets `XClassHint.res_name = res_class = <window title>` at creation,
 so every window gets `WM_CLASS = ("Unity","Unity")` and popups carry no distinct
@@ -29,8 +50,9 @@ class for window rules.
    type (`POPUP_MENU`, `DROPDOWN_MENU`, `TOOLTIP` by default), mark it as a popup
    and rewrite its `WM_CLASS` to a distinct class (default `UnityPopup`).
 2. **`XMapWindow`** — just before a popup-marked window is first mapped, set
-   `override_redirect = True` so KWin tracks it as an unmanaged popup menu (no
-   decoration, correct popup stacking layer).
+   `override_redirect = True` so the compositor tracks it as an unmanaged popup
+   menu (floating, correct stacking layer, and not matched by window rules aimed at
+   normal windows).
 
 Normal windows and real dialogs are left untouched.
 
