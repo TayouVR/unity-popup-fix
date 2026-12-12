@@ -38,23 +38,20 @@ By making the popups true override-redirect menus, KWin/compositors recognize th
 as `PopupMenu` and handle them the way menus are supposed to be handled: floating,
 undecorated, and excluded from window rules aimed at normal windows.
 
-Separately, SDL sets `XClassHint.res_name = res_class = <window title>` at creation,
-so every window gets `WM_CLASS = ("Unity","Unity")` and popups carry no distinct
-class for window rules.
-
 ## Fix
 
 `unity-popupfix.so` is an `LD_PRELOAD` shim that:
 
 1. **`XChangeProperty`** — when a window's `_NET_WM_WINDOW_TYPE` becomes a popup-ish
-   type (`POPUP_MENU`, `DROPDOWN_MENU`, `TOOLTIP` by default), mark it as a popup
-   and rewrite its `WM_CLASS` to a distinct class (default `UnityPopup`).
+   type (`POPUP_MENU`, `DROPDOWN_MENU`, `TOOLTIP` by default), mark it as a popup.
 2. **`XMapWindow`** — just before a popup-marked window is first mapped, set
    `override_redirect = True` so the compositor tracks it as an unmanaged popup
    menu (floating, correct stacking layer, and not matched by window rules aimed at
    normal windows).
 
-Normal windows and real dialogs are left untouched.
+Normal windows and real dialogs are left untouched. The shim deliberately does
+**not** change `WM_CLASS` — window-type/override-redirect is what drives the
+compositor's classification, so the class hint is left exactly as Unity sets it.
 
 ## Usage
 
@@ -81,19 +78,16 @@ only the process you start this way (and its windows) is patched.
 
 | var | default | meaning |
 |---|---|---|
-| `UNITY_POPUP_CLASS` | `UnityPopup` | `res_class` for popups |
-| `UNITY_POPUP_NAME`  | *(keep original)* | `res_name` for popups |
 | `UNITY_POPUP_TYPES` | `POPUP_MENU,DROPDOWN_MENU,TOOLTIP` | `_NET_WM_WINDOW_TYPE` suffixes treated as popup |
 | `UNITY_POPUP_DEBUG` | unset | set to log decisions |
 | `UNITY_POPUP_LOG`   | stderr | file for debug log |
 
-Point your window manager at class `UnityPopup` if you want popup-specific rules.
-
 ## Verify
 
-Open a shader/material dropdown in the editor, then `xprop` it. It should be
-override-redirect (`xwininfo` → `Override Redirect State: yes`) with
-`WM_CLASS = "Unity", "UnityPopup"`, and it should have no title bar.
+Open a shader/material dropdown in the editor, then `xprop`/`xwininfo` it. It
+should be override-redirect (`xwininfo` → `Override Redirect State: yes`), and the
+compositor should treat it as a popup (no forced title bar, not tiled). Its
+`WM_CLASS` remains whatever Unity sets (unchanged by this shim).
 
 ## Dev
 
