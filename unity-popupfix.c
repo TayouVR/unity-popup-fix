@@ -13,12 +13,12 @@
 // compositor (e.g. KWin) cannot recognize them as popup menus: KWin's
 // managed-window type lookup deliberately excludes PopupMenu, so the type reads
 // as Unknown and the window is coerced to Dialog/Normal. The popup then gets
-// treated like a normal window — matched by window rules aimed at normal windows
-// (e.g. forced title bars), or tiled/mispositioned by tiling compositors.
+// treated like a normal window, matched by window rules aimed at normal windows
+// (e.g. forced title bars), or tiled and mispositioned by tiling compositors.
 //
 // A genuine X11 popup menu is an *override-redirect* window, which the compositor
-// tracks as an unmanaged PopupMenu: floating, undecorated, and not matched by
-// normal-window rules.
+// tracks as an unmanaged PopupMenu: floating, undecorated, and outside the reach
+// of window rules aimed at normal windows.
 //
 // What the shim does
 // ------------------
@@ -26,7 +26,7 @@
 //    type (POPUP_MENU / DROPDOWN_MENU / TOOLTIP by default), mark it as a popup.
 // 2. XMapWindow: just before a popup-marked window is first mapped, set
 //    override_redirect = True so the compositor tracks it as an unmanaged popup
-//    menu. Normal windows and real dialogs are left untouched.
+//    menu.
 //
 // Config via environment (all optional):
 //   UNITY_POPUP_TYPES   comma list of _NET_WM_WINDOW_TYPE suffixes treated as popup
