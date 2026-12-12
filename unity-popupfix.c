@@ -92,6 +92,10 @@ static void mark(Window w) {
         return;
     }
 }
+static void unmark(Window w) {
+    Entry *e = find(w);
+    if (e) { e->popup = 0; e->w = 0; }
+}
 
 // does the type atom's name match our popup list?
 static int is_popup_type(const char *typename_) {
@@ -117,6 +121,43 @@ int XMapWindow(Display *dpy, Window w) {
         a.override_redirect = True;
         XChangeWindowAttributes(dpy, w, CWOverrideRedirect, &a);
         dbg("XMapWindow: override_redirect on popup win=0x%lx", (unsigned long)w);
+    }
+    return real(dpy, w);
+}
+
+// When a popup window is destroyed, free its slot so the table does not fill up
+// over a long editor session. XDestroySubwindows destroys every child of w.
+int XDestroyWindow(Display *dpy, Window w) {
+    static int (*real)(Display *, Window) = NULL;
+    if (!real) real = dlsym(RTLD_NEXT, "XDestroyWindow");
+    init_once();
+    if (find(w)) {
+        unmark(w);
+        dbg("XDestroyWindow: unmarked popup win=0x%lx", (unsigned long)w);
+    }
+    return real(dpy, w);
+}
+
+int XDestroySubwindows(Display *dpy, Window w) {
+    static int (*real)(Display *, Window) = NULL;
+    if (!real) real = dlsym(RTLD_NEXT, "XDestroySubwindows");
+    init_once();
+    // The destroyed children are unknown to us here, but any of them that we
+    // marked can be dropped by scanning before the call: after the real call
+    // their XIDs are gone. Simplest correct approach is to clear every slot,
+    // since the only windows we track are transient popups.
+    //
+    // To stay precise we ask the server for w's children first.
+    Window root, parent, *kids = NULL;
+    unsigned int nkids = 0;
+    if (XQueryTree(dpy, w, &root, &parent, &kids, &nkids) && kids) {
+        for (unsigned int i = 0; i < nkids; i++) {
+            if (find(kids[i])) {
+                unmark(kids[i]);
+                dbg("XDestroySubwindows: unmarked popup win=0x%lx", (unsigned long)kids[i]);
+            }
+        }
+        XFree(kids);
     }
     return real(dpy, w);
 }
