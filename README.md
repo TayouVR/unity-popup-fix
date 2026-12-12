@@ -1,4 +1,4 @@
-# unity-popupfix
+# unity-popup-fix
 
 Fix for Unity 6000.0.67f1 popup/temporary windows (shader/material dropdowns,
 context menus, tooltips) being decorated as if they were normal windows / dialogs
