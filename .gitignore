@@ -11,3 +11,5 @@ emptyproj/obj/
 emptyproj/UserSettings/
 tmp-home.*/
 smoke*/
+# jetbrains
+.idea
