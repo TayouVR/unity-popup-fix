@@ -1,0 +1,13 @@
+# build outputs
+result
+result-*
+*.so
+# test/runtime artifacts
+*.log
+emptyproj/Library/
+emptyproj/Logs/
+emptyproj/Temp/
+emptyproj/obj/
+emptyproj/UserSettings/
+tmp-home.*/
+smoke*/
